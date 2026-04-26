@@ -1,41 +1,23 @@
 const path = require('path');
 const fs = require('fs');
-const writeFile = require('write-file-promise');
-const readFiles = require('read-files-promise');
 const json5 = require('json5');
 
 const ENCODING = 'utf-8';
+const WINDOWS_ABSOLUTE_PATH_RE = /^[a-zA-Z]:[\\/]/;
 
-function getByKeys(source, ...keys) {
-    while (keys.length) {
-        const key = keys.shift();
-        source = source[key];
-    }
-    return source;
+function isWindowsAbsolutePath(configPath) {
+    return typeof configPath === 'string' && WINDOWS_ABSOLUTE_PATH_RE.test(configPath);
 }
 
-function setByKeys(source, value, ...keys) {
-    if (!keys.length) {
-        return value;
-    }
-    while (keys.length > 1) {
-        const key = keys.shift();
-        source = source[key];
-    }
-    source[keys[0]] = value;
-    return source;
-}
-
-
-function getPath(configPath) {
-    if (path.isAbsolute(configPath)) {
+function resolveConfigPath(configPath) {
+    if (path.isAbsolute(configPath) || isWindowsAbsolutePath(configPath)) {
         return configPath;
     }
     const workPath = path.resolve(process.cwd(), configPath);
     if (fs.existsSync(workPath)) {
         return workPath;
     }
-    const homePath = path.resolve(process.env.HOME || process.env.USERPROFILE, configPath);
+    const homePath = path.resolve(process.env.HOME || process.env.USERPROFILE || '', configPath);
     if (fs.existsSync(homePath)) {
         return homePath;
     }
@@ -46,8 +28,101 @@ function getPath(configPath) {
     return workPath;
 }
 
+function getByKeysSafe(source, ...keys) {
+    let current = source;
+    for (const key of keys) {
+        if (current == null) {
+            return undefined;
+        }
+        current = current[key];
+    }
+    return current;
+}
+
+function hasByKeys(source, ...keys) {
+    if (!keys.length) {
+        return true;
+    }
+
+    let current = source;
+    for (const key of keys) {
+        if (current == null || (typeof current !== 'object' && typeof current !== 'function')) {
+            return false;
+        }
+        if (!Object.prototype.hasOwnProperty.call(current, key)) {
+            return false;
+        }
+        current = current[key];
+    }
+
+    return true;
+}
+
+function setByKeysSafe(source, value, ...keys) {
+    if (!keys.length) {
+        return value;
+    }
+
+    if (source == null || typeof source !== 'object') {
+        source = {};
+    }
+
+    let current = source;
+    for (let index = 0; index < keys.length - 1; index += 1) {
+        const key = keys[index];
+        const next = current[key];
+        if (next == null || typeof next !== 'object') {
+            current[key] = {};
+        }
+        current = current[key];
+    }
+
+    current[keys[keys.length - 1]] = value;
+    return source;
+}
+
+function ensureObjectRoot(source) {
+    if (source == null || typeof source !== 'object') {
+        return {};
+    }
+    return source;
+}
+
+function readConfigFileSync(filePath) {
+    const data = fs.readFileSync(filePath, ENCODING);
+    return json5.parse(data);
+}
+
+async function readConfigFile(filePath) {
+    const data = await fs.promises.readFile(filePath, ENCODING);
+    return json5.parse(data);
+}
+
+function ensureParentDirSync(filePath) {
+    fs.mkdirSync(path.dirname(filePath), { recursive: true });
+}
+
+async function ensureParentDir(filePath) {
+    await fs.promises.mkdir(path.dirname(filePath), { recursive: true });
+}
+
+function writeConfigFileSync(filePath, source) {
+    ensureParentDirSync(filePath);
+    const tempPath = `${filePath}.${process.pid}.${Date.now()}.tmp`;
+    fs.writeFileSync(tempPath, json5.stringify(source, null, 4), { encoding: ENCODING });
+    fs.renameSync(tempPath, filePath);
+}
+
+async function writeConfigFile(filePath, source) {
+    await ensureParentDir(filePath);
+    const tempPath = `${filePath}.${process.pid}.${Date.now()}.tmp`;
+    await fs.promises.writeFile(tempPath, json5.stringify(source, null, 4), { encoding: ENCODING });
+    await fs.promises.rename(tempPath, filePath);
+}
+
 class Config {
-    constructor(configPath) {
+    constructor(configPath, options = {}) {
+        this._options = options;
         if (typeof configPath === 'function') {
             this._path = configPath();
         } else {
@@ -56,40 +131,79 @@ class Config {
     }
 
     getConfigPath(configPath) {
-        return getPath(configPath);
+        return resolveConfigPath(configPath);
+    }
+
+    resolve() {
+        return this._path;
+    }
+
+    exists() {
+        return fs.promises.access(this._path, fs.constants.F_OK)
+            .then(() => true)
+            .catch(() => false);
+    }
+
+    existsSync() {
+        return fs.existsSync(this._path);
     }
 
     load(...keys) {
-        if (!fs.existsSync(this._path)) {
-            return Promise.resolve({});
-        }
-        return readFiles([this._path], {encoding: ENCODING})
-            .then(json5.parse)
-            .then(res => {
-                return getByKeys(res, ...keys);
-            });
+        return this.exists().then(exists => {
+            if (!exists) {
+                return keys.length ? undefined : {};
+            }
+            return readConfigFile(this._path)
+                .then(res => {
+                    return getByKeysSafe(res, ...keys);
+                });
+        });
+    }
+
+    has(...keys) {
+        return this.exists().then(exists => {
+            if (!exists) {
+                return false;
+            }
+            if (!keys.length) {
+                return true;
+            }
+            return readConfigFile(this._path)
+                .then(res => {
+                    return hasByKeys(res, ...keys);
+                });
+        });
     }
 
     loadSync(...keys) {
-        if (!fs.existsSync(this._path)) {
-            return {};
+        if (!this.existsSync()) {
+            return keys.length ? undefined : {};
         }
-        const data = fs.readFileSync(this._path, ENCODING);
-        return getByKeys(json5.parse(data), ...keys);
+        return getByKeysSafe(readConfigFileSync(this._path), ...keys);
+    }
+
+    hasSync(...keys) {
+        if (!this.existsSync()) {
+            return false;
+        }
+        if (!keys.length) {
+            return true;
+        }
+        return hasByKeys(readConfigFileSync(this._path), ...keys);
     }
 
     dump(data, ...keys) {
         return this.load()
             .then(source => {
-                source = setByKeys(source, data, ...keys);
-                return writeFile(this._path, json5.stringify(source, null, 4), {encoding: ENCODING})
+                const next = setByKeysSafe(ensureObjectRoot(source), data, ...keys);
+                return writeConfigFile(this._path, next);
             });
     }
 
     dumpSync(data, ...keys) {
         let source = this.loadSync();
-        source = setByKeys(source, data, ...keys);
-        fs.writeFileSync(this._path, json5.stringify(source, null, 4), {encoding: ENCODING});
+        source = setByKeysSafe(ensureObjectRoot(source), data, ...keys);
+        writeConfigFileSync(this._path, source);
         return true;
     }
 }

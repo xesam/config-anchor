@@ -1,7 +1,7 @@
 {
   "name": "@xesam/config",
   "version": "0.0.3",
-  "description": "a simple json config loader",
+  "description": "JSON5 config locator and reader/writer for local tools",
   "main": "index.js",
   "scripts": {
     "test": "jest"
@@ -11,8 +11,6 @@
     "url": "git+https://github.com/xesam/config.git"
   },
   "dependencies": {
-    "write-file-promise": "1.0.0",
-    "read-files-promise": "1.1.1",
     "json5": "2.1.3"
   },
   "devDependencies": {
