@@ -1,1 +1,1 @@
-module.exports = require('./src/Config');
+module.exports = require('./src/anchor');

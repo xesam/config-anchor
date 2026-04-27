@@ -1,28 +1,51 @@
 {
-  "name": "@xesam/config",
-  "version": "0.0.3",
-  "description": "a simple json config loader",
+  "name": "config-anchor",
+  "version": "0.1.0",
+  "description": "JSON5 config locator and reader/writer for local tools",
   "main": "index.js",
+  "types": "index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./index.d.ts",
+      "require": "./index.js",
+      "default": "./index.js"
+    }
+  },
+  "files": [
+    "src",
+    "index.js",
+    "index.d.ts",
+    "README.md",
+    "README.zh-CN.md"
+  ],
   "scripts": {
-    "test": "jest"
+    "test": "jest",
+    "test:types": "tsc --noEmit -p tsconfig.json",
+    "prepublishOnly": "npm test && npm run test:types"
   },
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/xesam/config.git"
+    "url": "git+https://github.com/xesam/config-anchor.git"
   },
   "dependencies": {
-    "write-file-promise": "1.0.0",
-    "read-files-promise": "1.1.1",
     "json5": "2.1.3"
   },
   "devDependencies": {
-    "jest": "26.4.2"
+    "jest": "26.4.2",
+    "typescript": "5.8.3"
   },
-  "keywords": [],
-  "author": "",
+  "keywords": [
+    "config",
+    "json5",
+    "configuration",
+    "locator",
+    "cli",
+    "xdg"
+  ],
+  "author": "Edy",
   "license": "ISC",
   "bugs": {
-    "url": "https://github.com/xesam/config/issues"
+    "url": "https://github.com/xesam/config-anchor/issues"
   },
-  "homepage": "https://github.com/xesam/config#readme"
+  "homepage": "https://github.com/xesam/config-anchor#readme"
 }
