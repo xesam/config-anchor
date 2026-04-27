@@ -4,6 +4,7 @@ const os = require('os');
 const { createAnchor, resolveAnchorPath, ConfigAnchor } = require('../index');
 
 const TEMP_DIR = path.resolve(__dirname, 'tmp');
+const FIXTURES_DIR = path.resolve(__dirname, 'fixtures');
 
 function removeTempDir() {
     fs.rmSync(TEMP_DIR, { recursive: true, force: true });
@@ -26,12 +27,12 @@ describe('config-anchor', () => {
     it('resolves from cwd before other locations', () => {
         const anchor = createAnchor({
             fileName: 'config.demo.json5',
-            cwd: process.cwd(),
+            cwd: FIXTURES_DIR,
             home: TEMP_DIR,
             search: ['cwd', 'home']
         });
 
-        expect(anchor.path()).toEqual(path.resolve(process.cwd(), 'config.demo.json5'));
+        expect(anchor.path()).toEqual(path.resolve(FIXTURES_DIR, 'config.demo.json5'));
     });
 
     it('falls back to the cwd candidate when nothing exists', () => {
@@ -104,7 +105,7 @@ describe('config-anchor', () => {
     it('reads full config and nested values', async () => {
         const anchor = createAnchor({
             fileName: 'config.demo.json5',
-            cwd: process.cwd(),
+            cwd: FIXTURES_DIR,
             search: ['cwd']
         });
 
@@ -123,7 +124,7 @@ describe('config-anchor', () => {
     it('returns defaults for missing values', () => {
         const anchor = createAnchor({
             fileName: 'config.demo.json5',
-            cwd: process.cwd(),
+            cwd: FIXTURES_DIR,
             search: ['cwd']
         });
 
@@ -133,7 +134,7 @@ describe('config-anchor', () => {
     it('supports string and array paths', () => {
         const anchor = createAnchor({
             fileName: 'config.demo.json5',
-            cwd: process.cwd(),
+            cwd: FIXTURES_DIR,
             search: ['cwd']
         });
 
