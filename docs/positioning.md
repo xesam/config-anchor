@@ -2,7 +2,7 @@
 
 ## One-line definition
 
-`@xesam/config` is a JSON5 config locator and reader/writer for projects that want one predictable local config convention.
+`config-anchor` is a JSON5 config locator and reader/writer for projects that want one predictable local config convention.
 
 ## What it is for
 
@@ -12,14 +12,16 @@ This library is intended for:
 - developer utilities
 - internal SDKs
 - small applications with local config files
+- tools that may be executed from nested project directories
 
-Its main value is not feature breadth. Its value is reducing repeated config-path logic and standardizing JSON5 as the config format.
+Its main value is not feature breadth. Its value is turning config discovery into a first-class primitive and standardizing JSON5 as the config format.
 
 ## Problems it solves
 
 - Repeating config file search logic across projects
+- Repeating upward project-root config discovery
 - Mixing config formats between tools
-- Repeating simple nested read/write helpers
+- Repeating simple nested get/set/delete helpers
 - Re-implementing the same local config persistence behavior
 
 ## Non-goals
@@ -43,7 +45,7 @@ The current writer normalizes the file on save, so JSON5 syntax is supported but
 
 ## Comparison to more mature tools
 
-`@xesam/config` is intentionally smaller than broader config libraries.
+`config-anchor` is intentionally smaller than broader config libraries.
 
 - `node-config`: better when you need environment-based app config and layered deployment rules.
 - `convict`: better when you need schema, defaults, validation, and documented config contracts.
@@ -54,9 +56,9 @@ The current writer normalizes the file on save, so JSON5 syntax is supported but
 
 The core contract of this library is:
 
-1. find a config file using a stable search order
+1. resolve a config anchor from a search strategy
 2. read JSON5 data
-3. read or write nested values
+3. get, set, and delete nested values
 4. persist the result safely
 
 Anything beyond that should be added only if it strengthens that contract.

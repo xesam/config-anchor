@@ -1,26 +1,29 @@
 {
-  "name": "@xesam/config",
-  "version": "0.0.3",
+  "name": "config-anchor",
+  "version": "0.1.0",
   "description": "JSON5 config locator and reader/writer for local tools",
   "main": "index.js",
+  "types": "index.d.ts",
   "scripts": {
-    "test": "jest"
+    "test": "jest",
+    "test:types": "tsc --noEmit -p tsconfig.json"
   },
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/xesam/config.git"
+    "url": "git+https://github.com/xesam/config-anchor.git"
   },
   "dependencies": {
     "json5": "2.1.3"
   },
   "devDependencies": {
-    "jest": "26.4.2"
+    "jest": "26.4.2",
+    "typescript": "5.8.3"
   },
   "keywords": [],
   "author": "",
   "license": "ISC",
   "bugs": {
-    "url": "https://github.com/xesam/config/issues"
+    "url": "https://github.com/xesam/config-anchor/issues"
   },
-  "homepage": "https://github.com/xesam/config#readme"
+  "homepage": "https://github.com/xesam/config-anchor#readme"
 }

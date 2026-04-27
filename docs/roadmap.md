@@ -2,17 +2,17 @@
 
 ## Near-term
 
-- support `XDG_CONFIG_HOME`
-- support app-specific config locations such as `~/.config/<app>/config.json5`
 - add TypeScript declarations
-- expose path utilities as standalone helpers
+- expose more resolution helpers as standalone utilities
+- support custom serializers in addition to JSON5
+- support path aliases or path mappers for common config layouts
 
 ## Later
 
 - preserve comments and formatting on write
-- support custom search order configuration
 - optional watch/reload support
 - optional in-memory caching
+- batched updates to avoid repeated read-modify-write cycles
 
 ## Out of scope unless the product direction changes
 

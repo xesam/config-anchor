@@ -1,80 +1,152 @@
-# @xesam/config
+# config-anchor
 
-`@xesam/config` is a small Node.js library for locating and reading JSON5 config files with a fixed search convention.
+[简体中文](README.zh-CN.md)
 
-It is designed for CLIs, local tools, and small applications that want one shared rule for:
+`config-anchor` is a JSON5 config locator and reader/writer for local tools.
 
-- where config files are searched
-- how config files are stored
-- how config values are read and written
-
-## Why
-
-Many projects repeat the same setup:
-
-- resolve a config path from a few common locations
-- parse user-editable config files
-- read nested values
-- write updates back to disk
-
-This library standardizes that flow around JSON5.
+It is built around one idea: define where config should be searched, then use one small API to read and update that file.
 
 ## Install
 
 ```sh
-npm install @xesam/config
+npm install config-anchor
 ```
-
-## Default Search Order
-
-When `configPath` is not absolute, the library resolves it in this order:
-
-1. current working directory
-2. home directory
-3. source directory
-
-If nothing exists, it falls back to the path under the current working directory.
 
 ## Usage
 
 ```js
-const Config = require('@xesam/config');
+const { createAnchor } = require('config-anchor');
 
-const cfg = new Config('config.demo.json5');
+const anchor = createAnchor({
+  name: 'demo-app',
+  fileName: 'config.json5',
+  search: ['upward', 'xdg', 'home']
+});
 
-const all = cfg.loadSync();
-const nested = cfg.loadSync('key_2', 'key_2_1');
+// anchor is a ConfigAnchor instance
+const config = await anchor.read();
+const port = await anchor.get('server.port', 3000);
 
-console.log(all);
-console.log(nested);
-console.log(cfg.existsSync());
-console.log(cfg.resolve());
+await anchor.update(draft => {
+  draft.server = draft.server || {};
+  draft.server.port = 8080;
+  delete draft.server.host;
+});
+```
+
+```ts
+import { createAnchor } from 'config-anchor';
+
+type AppConfig = {
+  server?: {
+    port?: number;
+    host?: string;
+  };
+};
+
+const anchor = createAnchor<AppConfig>({
+  fileName: 'config.json5',
+  search: ['upward', 'xdg', 'home']
+});
+
+// anchor is a ConfigAnchor<AppConfig> instance
+const config = await anchor.read();
+const port = config.server?.port;
+```
+
+## Path Resolution
+
+Use either a fixed path or a search strategy.
+
+```js
+const anchor = createAnchor({
+  path: './config/local.json5'
+});
 ```
 
 ```js
-const Config = require('@xesam/config');
-
-const cfg = new Config('config.demo.json5');
-
-cfg.dumpSync({ port: 8080 }, 'server');
-console.log(cfg.loadSync('server', 'port')); // 8080
-console.log(cfg.hasSync('server', 'port')); // true
+const anchor = createAnchor({
+  name: 'demo-app',
+  fileName: 'config.json5',
+  search: ['upward', 'xdg', 'home']
+});
 ```
 
-## API Overview
+### Recommended Search Patterns
 
-- `new Config(configPathOrResolver, options?)`
-- `resolve()`
-- `exists()` / `existsSync()`
-- `load(...keys)` / `loadSync(...keys)`
-- `has(...keys)` / `hasSync(...keys)`
-- `dump(data, ...keys)` / `dumpSync(data, ...keys)`
+Use `upward` when config should be shared by a project tree:
 
-Writes re-serialize the full JSON5 file and do not preserve original comments or formatting.
+```js
+const anchor = createAnchor({
+  fileName: 'config.json5',
+  search: ['upward', 'home']
+});
+```
+
+This is useful for:
+
+- monorepos
+- nested CLI entrypoints
+- scripts executed from subdirectories
+
+In that setup, `config-anchor` checks:
+
+1. the current working directory
+2. its parent directory
+3. the next parent directory
+4. continues upward until filesystem root
+5. if nothing is found, falls back to `cwd/config.json5`
+
+Use `upward` with `xdg` or `home` when you want project-local config first and user-level config second:
+
+```js
+const anchor = createAnchor({
+  name: 'demo-app',
+  fileName: 'config.json5',
+  search: ['upward', 'xdg', 'home']
+});
+```
+
+Supported search entries:
+
+- `cwd`
+- `upward`
+- `home`
+- `xdg`
+- `source`
+- `{ type: 'path', value: './relative/or/absolute/path.json5' }`
+
+`xdg` resolves to `$XDG_CONFIG_HOME/<name>/<fileName>` or `~/.config/<name>/<fileName>`.
+`upward` starts at `cwd` and walks parent directories until it finds `<fileName>`.
+
+If no configured location exists, `config-anchor` falls back to the `cwd` target when `cwd` or `upward` is part of the search list.
+
+## API
+
+- `createAnchor(options)`
+- `ConfigAnchor`
+- `anchor.path()`
+- `anchor.exists()` / `anchor.existsSync()`
+- `anchor.read()` / `anchor.readSync()`
+- `anchor.get(path, defaultValue)` / `anchor.getSync(path, defaultValue)`
+- `anchor.has(path)` / `anchor.hasSync(path)`
+- `anchor.write(value)` / `anchor.writeSync(value)`
+- `anchor.set(path, value)` / `anchor.setSync(path, value)`
+- `anchor.delete(path)` / `anchor.deleteSync(path)`
+- `anchor.update(updater)` / `anchor.updateSync(updater)`
+
+## Behavior
+
+- Missing files read as `{}`.
+- Writes create parent directories automatically.
+- Nested `set` creates missing parent objects automatically.
+- `update` batches related edits into one persisted write.
+- Writes are atomic within the target directory.
+- Files are serialized as JSON5.
+- Writes normalize the full file and do not preserve original comments or formatting.
 
 ## Docs
 
 - [Positioning](docs/positioning.md)
-- [API v1](docs/api-v1.md)
-- [Migration](docs/migration.md)
+- [API](docs/api.md)
 - [Roadmap](docs/roadmap.md)
